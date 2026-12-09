@@ -34,10 +34,126 @@ STEP-5: Display the obtained cipher text.
 
 
 
-Program:
+# Program:
+```
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+char matrix[5][5];
+
+/* Build the 5x5 key matrix from the keyword (I and J share a cell) */
+void generateMatrix(char key[]) {
+    int used[26] = {0};
+    int row = 0, col = 0;
+    char k[100];
+    int n = 0;
+
+    /* clean keyword: uppercase letters only, J -> I */
+    for (int i = 0; key[i]; i++) {
+        if (isalpha((unsigned char)key[i])) {
+            char c = toupper((unsigned char)key[i]);
+            if (c == 'J') c = 'I';
+            k[n++] = c;
+        }
+    }
+    /* append the whole alphabet so leftover letters fill the rest */
+    for (char c = 'A'; c <= 'Z'; c++)
+        if (c != 'J') k[n++] = c;
+
+    for (int i = 0; i < n; i++) {
+        int idx = k[i] - 'A';
+        if (!used[idx]) {
+            used[idx] = 1;
+            matrix[row][col++] = k[i];
+            if (col == 5) { col = 0; row++; }
+        }
+    }
+}
+
+void findPosition(char c, int *r, int *col) {
+    if (c == 'J') c = 'I';
+    for (int i = 0; i < 5; i++)
+        for (int j = 0; j < 5; j++)
+            if (matrix[i][j] == c) { *r = i; *col = j; return; }
+}
+
+/* Prepare plaintext: uppercase, J->I, split into digraphs, insert X for double letters, pad odd length */
+int prepareText(char text[], char out[]) {
+    char clean[200];
+    int n = 0, m = 0;
+
+    for (int i = 0; text[i]; i++) {
+        if (isalpha((unsigned char)text[i])) {
+            char c = toupper((unsigned char)text[i]);
+            if (c == 'J') c = 'I';
+            clean[n++] = c;
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        out[m++] = clean[i];
+        if (i + 1 < n) {
+            if (clean[i] == clean[i + 1]) {
+                out[m++] = 'X';          /* same letters: insert X */
+            } else {
+                out[m++] = clean[++i];
+            }
+        }
+    }
+    if (m % 2 != 0) out[m++] = 'X';       /* odd length: pad with X */
+    out[m] = '\0';
+    return m;
+}
+
+void encrypt(char text[], char cipher[]) {
+    int len = strlen(text);
+    for (int i = 0; i < len; i += 2) {
+        int r1, c1, r2, c2;
+        findPosition(text[i], &r1, &c1);
+        findPosition(text[i + 1], &r2, &c2);
+
+        if (r1 == r2) {                    /* same row: take letter to the right */
+            cipher[i]     = matrix[r1][(c1 + 1) % 5];
+            cipher[i + 1] = matrix[r2][(c2 + 1) % 5];
+        } else if (c1 == c2) {             /* same column: take letter below */
+            cipher[i]     = matrix[(r1 + 1) % 5][c1];
+            cipher[i + 1] = matrix[(r2 + 1) % 5][c2];
+        } else {                           /* rectangle: swap columns */
+            cipher[i]     = matrix[r1][c2];
+            cipher[i + 1] = matrix[r2][c1];
+        }
+    }
+    cipher[len] = '\0';
+}
+
+int main() {
+    char plain[100], key[100], prepared[250], cipher[250];
+
+    printf("Enter the plain text: ");
+    fgets(plain, sizeof(plain), stdin);
+    printf("Enter the keyword: ");
+    fgets(key, sizeof(key), stdin);
+
+    generateMatrix(key);
+
+    printf("\nKey matrix:\n");
+    for (int i = 0; i < 5; i++) {
+        for (int j = 0; j < 5; j++)
+            printf("%c ", matrix[i][j]);
+        printf("\n");
+    }
+
+    prepareText(plain, prepared);
+    printf("\nPrepared text : %s\n", prepared);
+
+    encrypt(prepared, cipher);
+    printf("Cipher text   : %s\n", cipher);
+    return 0;
+}
+```
 
 
 
+# Output:
+<img width="606" height="506" alt="image" src="https://github.com/user-attachments/assets/f6a12108-f072-438a-8016-bee997bfb2b0" />
 
-
-Output:
